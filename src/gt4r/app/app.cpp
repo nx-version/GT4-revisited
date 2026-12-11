@@ -1,4 +1,5 @@
 #include "gt4r/app/app.h"
+#include "gt4r/save/replace_file.h"
 #include "gt4r/app/app_identity.h"
 #include "gt4r/app/disc_letters.h"
 #include "gt4r/app/launcher.h"
@@ -382,8 +383,14 @@ bool App::init(int argc, char** argv) {
     }
     if (scripted_) keep_pace_in_background();
     if (recorder_) apply_sound(); // (no music in a recording)
+#if defined(__SWITCH__)
+    save::recover_replaced_files(data_dir_);
+#endif
     if (disc_path.empty()) disc_path = config_.get("game", "disc").value_or("");
     if (!disc_path.empty()) last_error_ = open_disc(disc_path);
+#if defined(__SWITCH__)
+    if (!disc_) open_sd_disc(); // (no disc remembered, or it is gone: one in the data folder)
+#endif
     if (disc_) {
         push(make_hub_screen());
         if (!sweep_.empty()) push(make_sweep_screen(sweep_, sweep_out_.empty() ? std::string("sweep") : sweep_out_));

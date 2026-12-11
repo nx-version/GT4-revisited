@@ -1,4 +1,5 @@
 #include "gt4r/save/memory_card.h"
+#include "gt4r/save/replace_file.h"
 
 #include "gt4r/save/codec.h"
 #include "gt4r/save/host_files.h"
@@ -146,7 +147,15 @@ std::optional<Bytes> GameSave::read(const std::string& file) const {
 bool GameSave::write(const std::string& file, ByteSpan data) const {
     if (folder_.empty()) return false;
     host::make_dirs(folder_);
-    return host::write_safely(folder_ + file, data);
+    const std::string path = folder_ + file, tmp = path + ".new";
+    if (!host::write(tmp, data)) {
+        host::remove(tmp);
+        return false;
+    }
+    std::error_code ec;
+    replace_file(tmp, path, ec); // (the Switch's rename onto an existing file: replace_file.h)
+    if (ec) host::remove(tmp);
+    return !ec;
 }
 
 std::string GameSave::icon_path() const { return prologue_ ? "icon/gamedata.ico" : "icon/GT4_Gamedata.ico"; }
