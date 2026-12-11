@@ -7,6 +7,7 @@
 #include "gt4r/formats/course/runway_gtrw.h"
 
 #include "base/log.h"
+#include "platform/hooks.h"
 #include "formats/model/coplanar_overlays.h"
 #include "gt4r/formats/model/mdls.h"
 #include "render/deferred_uploads.h"
@@ -302,7 +303,10 @@ CourseScene::CourseScene(render::GpuContext& ctx, ByteSpan course_file, const st
     backdrop_ = build(ctx, course::kSlotFar, name + "/backdrop", true, true, &backdrop, nullptr, true, coverage_cut_outs);
     occluder_.add(backdrop);
     try {
-        occluder_job_ = std::async(std::launch::async, [this] { occluder_.build(); });
+        occluder_job_ = std::async(std::launch::async, [this] {
+            gt3r::platform::background_thread();
+            occluder_.build();
+        });
     } catch (const std::system_error&) {
         occluder_.build(); // (no thread to be had)
     }

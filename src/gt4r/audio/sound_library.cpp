@@ -1,6 +1,7 @@
 #include "gt4r/audio/sound_library.h"
 
 #include "base/log.h"
+#include "platform/hooks.h"
 #include "vfs/vfs.h"
 
 #include <cstdlib>
@@ -66,6 +67,7 @@ void SoundLibrary::post(std::function<void()> job, bool first) {
         else jobs_.push_back(std::move(job));
         if (!worker_.joinable())
             worker_ = std::thread([this] {
+                gt3r::platform::background_thread();
                 for (;;) {
                     std::function<void()> next;
                     {

@@ -34,6 +34,7 @@
 #include "gt4r/net/presence_text.h"
 #include "gt4r/sim/session.h"
 #include "net/socket.h"
+#include "platform/hooks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -673,6 +674,7 @@ private:
         if (const auto it = lengths_.find(label); it != lengths_.end()) return it->second;
         if (!length_of_.second.valid())
             length_of_ = {label, std::async(std::launch::async, [vfs = app_.vfs(), label]() -> u32 {
+                              gt3r::platform::background_thread();
                               try {
                                   const std::optional<Bytes> file = vfs->read("crs/" + label);
                                   if (!file) return 0;

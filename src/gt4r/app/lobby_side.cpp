@@ -13,6 +13,7 @@
 
 #include "base/frame_clock.h"
 #include "base/log.h"
+#include "platform/hooks.h"
 #include "formats/gs_memory.h"
 #include "formats/tex1.h"
 #include "render/view3d.h"
@@ -159,6 +160,7 @@ bool TurningCar::draw(App& app, const SDL_FRect& dst, const gt3r::PickerCar& car
             if (b) o.mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
             const std::string wheel = race::mod_car_wheel(*db, label, car.wheel);
             s.loading = std::async(std::launch::async, [gpu = app.gpu(), vfs = app.vfs(), path = "car/menu/" + e->model, spec = s.next_spec, o, label, wheel]() mutable {
+                gt3r::platform::background_thread();
                 const std::optional<Bytes> file = vfs->read(path);
                 if (!file || !car::CarFile::is_car(*file)) throw FormatError("no showroom model " + path);
                 const std::optional<Bytes> pat = vfs->read(path + ".pat");

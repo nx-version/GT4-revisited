@@ -1,4 +1,5 @@
 #include "gt4r/app/menu_cars.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "gt4r/app/app.h"
@@ -240,6 +241,7 @@ void MenuCars::start(Car& c) {
         if (b) o.mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
         render::GpuContext* gpu = app_.gpu();
         c.loading = std::async(std::launch::async, [gpu, vfs = app_.vfs(), path, spec = c.spec, o, code, wing, wheel]() mutable {
+            gt3r::platform::background_thread();
             std::optional<Bytes> file = vfs->read(path);
             if (!file || !(car::CarFile::is_car(*file) || race::CarVisual::is_gt3_car(*file))) throw FormatError("no showroom model " + path); // (Prologue's: Gran Turismo 3's car files)
             const bool gt4_car = car::CarFile::is_car(*file);
@@ -349,6 +351,7 @@ void MenuCars::load_stage() {
                 for (int c = 0; c < 3; ++c) rows[size_t(r)][size_t(c)] = view.at(r, c);
             // (From 0.8 m above the car's place: the stage's middle, where the pages that keep this stage put it.)
             env_loading_ = std::async(std::launch::async, [file = *f, rows] {
+                gt3r::platform::background_thread();
                 std::vector<SphereMap> maps;
                 const u32 count = file.size() > 0x18 ? rd16(file, 0x16) : 0;
                 for (u32 i = 0; i < count && i < 8; ++i) {

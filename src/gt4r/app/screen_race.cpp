@@ -8960,6 +8960,7 @@ private:
     }
     void read_results_ahead(App& app) {
         results_read_ = std::async(std::launch::async, [vfs = app.vfs(), result = race_movie(app, "result.strb"), license = license_result_paths(app)] {
+            gt3r::platform::background_thread();
             return read_result_movies(*vfs, result, license);
         });
     }

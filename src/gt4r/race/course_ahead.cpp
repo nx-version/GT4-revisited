@@ -1,6 +1,7 @@
 #include "gt4r/race/course_ahead.h"
 
 #include "base/log.h"
+#include "platform/hooks.h"
 #include "gt4r/race/course_scene.h"
 #include "vfs/vfs.h"
 
@@ -105,6 +106,7 @@ void CourseAhead::want(const gt3r::Vfs* vfs, gt3r::render::GpuContext* gpu, std:
     job->asked_ = std::move(asked);
     try {
         job->thread_ = std::async(std::launch::async, [made = job.get(), gpu, before = std::move(job_)]() mutable {
+            gt3r::platform::background_thread();
             before.reset(); // (waits for its thread: one course at a time)
             made->make(*gpu);
         });

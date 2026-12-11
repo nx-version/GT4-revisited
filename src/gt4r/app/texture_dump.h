@@ -3,6 +3,7 @@
 // Save the disc textures on a background thread while the Mods screen waits; with them, the images of the mods' cars' bodies
 // of their own under mods/<label>/, named by their keys as a livery's pictures are (race/car_liveries.h).
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/settings/texture_files.h"
 
@@ -46,6 +47,7 @@ public:
                     for (const std::string& f : files) bodies.emplace_back(st.label, f);
                 }
         thread_ = std::thread([this, disc, dir = std::move(dir), bodies = std::move(bodies)] {
+            gt3r::platform::background_thread();
             run(*disc, dir, bodies);
             done_.store(true, std::memory_order_release);
         });

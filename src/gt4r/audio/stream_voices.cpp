@@ -1,4 +1,5 @@
 #include "gt4r/audio/stream_voices.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "formats/ads.h"
@@ -184,6 +185,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
     // The rest ahead of the voices (with an async start, the start too, then the voices; the disc's piece opened there
     // first). Each chunk is handed over through the mixer's lock (playing()), which the mixer takes before it renders a block.
     loader_ = std::thread([this, opened, key, shape, async, repeat, hook = start_hook_, piece, path]() mutable {
+        gt3r::platform::background_thread();
         try {
             gt3r::VoiceId voice;
             if (async) {

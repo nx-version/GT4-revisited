@@ -1,4 +1,5 @@
 #include "gt4r/audio/narration.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "gt4r/formats/sound/inst_bank.h"
@@ -232,6 +233,7 @@ bool Narration::start(u32 number) {
     if (job->packet < job->clip.packets.size()) {
         cancel_ = std::make_shared<std::atomic<bool>>(false);
         decoder_ = std::thread([this, job, cancel = cancel_, voice = voice_] {
+            gt3r::platform::background_thread();
             while (job->packet < job->clip.packets.size() && !cancel->load()) {
                 job->run(job->packet + kChunk);
                 (void)mixer_.playing(voice);

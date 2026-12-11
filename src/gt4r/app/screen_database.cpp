@@ -7,6 +7,7 @@
 // chooses a car or a tab or presses a button, the wheel or a finger's drag scrolls the list or the details; rows, tabs and
 // buttons are finger-sized on touch screens, and nothing needs a right click or a double click.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/car_icon.h"
 #include "gt4r/formats/db/car_export.h"
@@ -56,7 +57,10 @@ public:
                 config.language = disc->info().language;
         }
         auto read = [vfs](const std::string& path) { return vfs->read(path); };
-        loading_ = std::async(std::launch::async, [read, config]() -> std::unique_ptr<CarDatabase> { return std::make_unique<CarDatabase>(read, config); });
+        loading_ = std::async(std::launch::async, [read, config]() -> std::unique_ptr<CarDatabase> {
+            gt3r::platform::background_thread();
+            return std::make_unique<CarDatabase>(read, config);
+        });
     }
 
     void on_event(App&, const SDL_Event&) override {}
