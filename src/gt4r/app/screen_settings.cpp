@@ -318,7 +318,12 @@ private:
 
         // The device test (app/device_test.cpp): what Automatic means on this device for anti-aliasing, tire smoke, car detail
         // and the 3D resolution, measured in a copy of the game.
-        if (gt3r::platform::device_test_available()) {
+#if defined(__SWITCH__)
+        const bool device_test = false; // (the benchmark measures in a copy of the game, a second process: none there)
+#else
+        const bool device_test = gt3r::platform::device_test_available();
+#endif
+        if (device_test) {
             const App::DeviceTestStatus t = app.device_test_status();
             const std::string value = t.running ? "Running" : t.done ? "Done" : t.failed ? "Failed" : t.stopped ? "Stopped" : "Uses its own settings";
             const bool results = app.device_test_result() != nullptr;
@@ -1015,11 +1020,14 @@ private:
         App* a = &app;
         Updates& up = updates();
         rows_.heading("Updates");
+#if !defined(__SWITCH__) // (no update check there: app/updates.cpp)
         const bool launcher = started_by_launcher(); // (it installs every release: only online play's minimum here, no download)
         rows_.choice(launcher ? "Online version check" : "Check for updates", {"Manually", "At startup"}, Updates::enabled(app),
                      [a](size_t i) { Updates::set_enabled(*a, i == 1); });
         rows_.action("Check now", up.status_text(), "check for updates", [a] { updates().check_now(*a); });
+#endif
         rows_.info("Installed version", net::this_version().to_string());
+#if !defined(__SWITCH__)
         rows_.info("Latest version", (up.latest().known() ? up.latest().number() : std::string("Unknown")) + (up.checked().empty() ? "" : "  (as of " + up.checked() + ")"));
         // (races through the relay server need it; the local network and addresses never do)
         rows_.info("Minimum version for online play", up.min_online().known() ? up.min_online().number() : up.checked().empty() ? "Unknown" : "None");
@@ -1031,6 +1039,7 @@ private:
             rows_.action("Download update", version, "view update", [] { updates().open_dialog(); }).enabled = due;
         }
         rows_.action("Release notes", links.notes.empty() ? std::string("Unavailable") : links.notes, "open release notes", [] { updates().open_notes(); }).enabled = !links.notes.empty();
+#endif
         if (Presence::supported() && !Presence::app_id(app).empty()) {
             rows_.heading("Discord");
             rows_.choice("Show what you're playing", {"No", "Yes"}, Presence::enabled(app), [a](size_t i) { discord_status().set_enabled(*a, i == 1); });

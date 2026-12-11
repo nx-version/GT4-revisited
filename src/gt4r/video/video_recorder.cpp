@@ -95,7 +95,7 @@ void VideoRecorder::Wav::close() {
 bool VideoRecorder::start(int w, int h) {
     const char* codec = SDL_getenv("GT4R_RECORD_CODEC");
     const std::string cmd = ffmpeg_command(w, h, path_, codec ? codec : "");
-#if defined(__EMSCRIPTEN__) || defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+#if defined(__EMSCRIPTEN__) || defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS) || defined(__SWITCH__)
     LOG_ERROR("Recording: not available on this platform");
     return false;
 #else
@@ -171,7 +171,11 @@ void VideoRecorder::pace() {
 void VideoRecorder::finish() {
     sfx_.close();
     if (!pipe_) return;
+#if defined(__SWITCH__)
+    const int rc = -1; // (no ffmpeg to start: start() fails, pipe_ stays null)
+#else
     const int rc = pclose(pipe_);
+#endif
     pipe_ = nullptr;
     LOG_INFO("Recording finished: %d frames (%.2f s), ffmpeg exit %d", frames_, double(frames_) / kFps, rc);
     if (realtime_)

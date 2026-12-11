@@ -21,6 +21,7 @@
 #include "app/replay_scrubber.h"
 #include "app/replay_timeline.h"
 #include "race/replay_scrub.h"
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
@@ -1185,7 +1186,7 @@ public:
             preview_pads_ = nullptr;
             world_->set_entry_overrides(std::move(over)); // (restarts)
         } else if (!demo && (ran_ || watched != watched_ || stale_)) world_->restart();
-        if (!demo) stale_ = false;
+        if (!demo) stale_ = false, gt3r::platform::on_race_start();
         watched_ = watched;
         ran_ = true;
         if (!demo) run_id_.clear(); // (a new run: its own id at its first capture; a resume sets the saved one after)
