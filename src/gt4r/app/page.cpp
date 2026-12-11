@@ -3,7 +3,10 @@
 #include "gt4r/app/app.h"
 
 #include "platform/ios_files.h"
+#include "base/config.h"
 
+#include <string_view>
+#include <filesystem>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -368,6 +371,27 @@ template <class Slot> void SDLCALL on_answer(void* user, const char* const* file
     (*held)->answered = true;
 }
 
+#if defined(__SWITCH__)
+// The newest file in `dir` of one of the filters' extensions ("*" alone: any), or "".
+std::string newest_file(const std::string& dir, const SDL_DialogFileFilter* filters, int count) {
+    std::string wanted = ";";
+    for (int i = 0; i < count; ++i)
+        if (std::string_view(filters[i].pattern) != "*") wanted += gt3r::to_lower(filters[i].pattern) + ";";
+    std::string best;
+    std::filesystem::file_time_type when{};
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        const size_t dot = name.rfind('.');
+        if (name.empty() || name[0] == '.' || !it->is_regular_file(ec)) continue;
+        if (wanted != ";" && (dot == std::string::npos || wanted.find(";" + gt3r::to_lower(name.substr(dot + 1)) + ";") == std::string::npos)) continue;
+        const auto t = it->last_write_time(ec);
+        if (best.empty() || t > when) best = dir + name, when = t;
+    }
+    return best;
+}
+#endif
+
 } // namespace
 
 // A scripted run (and GT4R_DIALOG) answers by itself: no window opens over whoever is at the machine.
@@ -396,6 +420,13 @@ void FileWindow::open_file(App& app, const SDL_DialogFileFilter* filters, int co
     if (slot_ || scripted(app)) return;
 #if defined(SDL_PLATFORM_IOS)
     if (gt3r::platform::show_document_picker(app.window(), filters, count, answer_slot(slot_))) return;
+#elif defined(__SWITCH__)
+    // The Switch has no file window: the newest file of the asked kind in the data folder's import folder.
+    const std::string dir = app.data_dir() + "import/";
+    SDL_CreateDirectory(dir.c_str());
+    slot_->path = newest_file(dir, filters, count), slot_->answered = true;
+    if (slot_->path.empty()) slot_->error = "Put the file in " + dir + " first.";
+    return;
 #endif
     SDL_ShowOpenFileDialog(&on_answer<Slot>, new std::shared_ptr<Slot>(slot_), app.window(), filters, count, nullptr, false);
 }
@@ -410,7 +441,7 @@ void FileWindow::open_folder(App& app) {
 
 void FileWindow::save_file(App& app, const SDL_DialogFileFilter* filters, int count, const std::string& name) {
     if (slot_ || scripted(app)) return;
-#if defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_IOS) || defined(__SWITCH__)
     const std::string dir = app.data_dir() + "exports/";
     SDL_CreateDirectory(dir.c_str());
     slot_->path = dir + name, slot_->answered = true;
