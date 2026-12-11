@@ -2,6 +2,7 @@
 
 // Save the disc textures on a background thread while the Mods screen waits.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/settings/texture_files.h"
 
@@ -26,6 +27,7 @@ public:
         done_ = cancel_ = false, saved_ = 0, progress_ = 0;
         Disc* disc = app.disc();
         thread_ = std::thread([this, disc, dir = std::move(dir)] {
+            gt3r::platform::background_thread();
             run(*disc, dir);
             done_.store(true, std::memory_order_release);
         });

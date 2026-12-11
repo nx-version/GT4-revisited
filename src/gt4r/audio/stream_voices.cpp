@@ -1,4 +1,5 @@
 #include "gt4r/audio/stream_voices.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "formats/ads.h"
@@ -131,6 +132,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
         const double started = clock();
         loader_ = std::thread([this, from = *s, load, first, blocks, blocks_per_second = blocks_per_second_, clock = std::move(clock),
                                started, cancel = cancel_, held = held_, read = read_, path] {
+            gt3r::platform::background_thread();
             double played = 0, last = started; // seconds the voices have played (not while paused)
             try {
                 for (size_t k = first; k < blocks && !cancel->on.load();) {

@@ -1,4 +1,5 @@
 #include "gt4r/app/pipeline_warm.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 
@@ -28,6 +29,7 @@ void PipelineWarmer::start(gt3r::render::GpuContext& gpu) {
     if (gpu.gles()) return; // (its programs are built on first use, quickly)
     stop_ = false;
     thread_ = std::thread([this, &gpu, keys = gt4_warm_keys()] {
+        gt3r::platform::background_thread();
         // (GpuContext::pipeline logs each as "built on first use": the engine builds its own list's
         // without a line, but has no way to take more keys.)
         LOG_INFO("GT4's 3D pipelines: building %zu (the next lines \"built on first use\" until \"GT4's 3D pipelines warmed\" are these)", keys.size());
