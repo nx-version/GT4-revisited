@@ -1,4 +1,5 @@
 #include "gt4r/save/memory_card.h"
+#include "gt4r/save/replace_file.h"
 
 #include "gt4r/save/codec.h"
 #include "gt4r/save/prologue_data.h"
@@ -123,7 +124,7 @@ bool GameSave::write(const std::string& file, ByteSpan data) const {
         out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
         if (!out) return false;
     }
-    fs::rename(tmp, path, ec);
+    replace_file(tmp, path, ec);
     return !ec;
 }
 

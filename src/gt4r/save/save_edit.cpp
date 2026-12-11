@@ -1,4 +1,5 @@
 #include "gt4r/save/save_edit.h"
+#include "gt4r/save/replace_file.h"
 
 #include "gt4r/save/card_image.h"
 #include "gt4r/save/codec.h"
@@ -62,7 +63,7 @@ bool write_file(const fs::path& p, ByteSpan data, std::string* why) {
             return false;
         }
     }
-    fs::rename(tmp, p, ec);
+    replace_file(tmp, p, ec);
     if (ec) {
         if (why) *why = "cannot replace " + p.filename().string() + ": " + ec.message();
         std::error_code ignored;
