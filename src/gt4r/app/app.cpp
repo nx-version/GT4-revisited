@@ -169,8 +169,16 @@ bool App::init(int argc, char** argv) {
     // in gt4r.prev.log, and why the game closed when it did not close by itself.
     {
         const std::string dir = user_data_dir();
-        SDL_CreateDirectory(dir.c_str());
-        gt3r::log_file::open(dir);
+#if defined(__SWITCH__)
+        // Only when config.ini has [debug] log_file = on: a write to the SD card can block a frame for seconds. Without the
+        // file the crash handlers, which only write their notes to it, are not installed.
+        const std::optional<gt3r::IniDocument> ini = gt3r::IniDocument::load(dir + "config.ini");
+        if (ini && ini->get("debug", "log_file").value_or("") == "on")
+#endif
+        {
+            SDL_CreateDirectory(dir.c_str());
+            gt3r::log_file::open(dir);
+        }
     }
     if (const char* c = SDL_getenv("GT4R_CRASH_TEST")) gt3r::platform::crash_test(c); // throw | segv | abort
     const bool mobile = gt3r::platform::is_mobile();
