@@ -44,6 +44,9 @@ if(MSVC)
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 else()
   add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+  if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+    add_compile_definitions(_GNU_SOURCE) # (newlib: the POSIX and GNU extensions the code uses)
+  endif()
 endif()
 
 # Its engine library, built from the submodule's sources as its own CMakeLists.txt builds it
@@ -62,6 +65,41 @@ if(IOS)
 endif()
 if(WIN32)
   target_link_libraries(gt3r_engine PUBLIC ws2_32)
+endif()
+# Nintendo Switch (homebrew, devkitA64 + libnx), as the engine's own Switch build: SDL3 with the homebrew Switch backend
+# and SDL_GPU on the Switch's GPU through deko3d (SDL3 built with the deko3d driver, SDL's private GPU driver). The
+# engine's shaders are compiled to DKSH at build time by uam (the engine's cmake/switch/deko_shaders.py).
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+  target_link_libraries(gt3r_engine PUBLIC
+    -Wl,--start-group
+    SDL3::SDL3
+    deko3d
+    # (SDL's Switch video backend makes OpenGL ES contexts through EGL and Mesa: SDL needs them)
+    EGL
+    GLESv2
+    glapi
+    drm_nouveau
+    nx
+    m
+    -Wl,--end-group
+  )
+  set(GT3R_GLES OFF CACHE BOOL "") # (deko3d draws: no OpenGL ES fallback)
+  block()
+    find_program(GT3R_UAM uam HINTS "$ENV{DEVKITPRO}/tools/bin" REQUIRED)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(_shaders ${GT3R_DIR}/src/render/shaders)
+    set(_deko_dir ${CMAKE_BINARY_DIR}/generated/deko)
+    file(GLOB _deko_sources ${_shaders}/*.vert ${_shaders}/*.frag)
+    add_custom_command(OUTPUT ${_deko_dir}/render/shaders/deko_shaders.h
+      COMMAND ${Python3_EXECUTABLE} ${GT3R_DIR}/cmake/switch/deko_shaders.py
+              ${_shaders} ${GT3R_UAM} ${_deko_dir}/render/shaders/deko_shaders.h ${_deko_dir}/work
+      DEPENDS ${_deko_sources} ${_shaders}/compile_shaders.py ${GT3R_DIR}/cmake/switch/deko_shaders.py
+      COMMENT "Compiling the shaders for deko3d (uam)"
+      VERBATIM)
+    target_sources(gt3r_engine PRIVATE ${_deko_dir}/render/shaders/deko_shaders.h)
+    target_include_directories(gt3r_engine PUBLIC ${_deko_dir})
+    target_compile_definitions(gt3r_engine PUBLIC GT3R_DEKO=1)
+  endblock()
 endif()
 if(WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID))
   set(_gt3r_gles_default ON)
@@ -160,6 +198,26 @@ else()
 endif()
 target_link_libraries(gt4r PRIVATE gt4r_engine gt3r_ui_fonts gt4r_app_icon)
 target_include_directories(gt4r SYSTEM PRIVATE ${GT3R_DIR}/third_party/stb)
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+  # The C++ heap: rpmalloc (the engine's third_party/rpmalloc, public domain) under operator new and delete (the
+  # engine's src/app/heap_switch.cpp).
+  enable_language(C)
+  add_library(gt3r_rpmalloc STATIC ${GT3R_DIR}/third_party/rpmalloc/rpmalloc/rpmalloc.c)
+  target_include_directories(gt3r_rpmalloc PRIVATE ${GT3R_DIR}/third_party/rpmalloc-switch/include)
+  target_compile_definitions(gt3r_rpmalloc PRIVATE RPMALLOC_CONFIGURABLE=1 ENABLE_PRELOAD=0 ENABLE_OVERRIDE=0)
+  target_compile_options(gt3r_rpmalloc PRIVATE -w)
+  target_sources(gt4r PRIVATE ${GT3R_DIR}/src/app/heap_switch.cpp)
+  target_include_directories(gt4r PRIVATE ${GT3R_DIR}/third_party/rpmalloc/rpmalloc)
+  target_link_libraries(gt4r PRIVATE gt3r_rpmalloc)
+  # The Homebrew Menu's title, author, version and icon (NACP and the NRO's icon; 256 x 256 JPEG).
+  set(GT4R_SWITCH_AUTHOR "GT4 Revisited contributors" CACHE STRING "The Homebrew Menu's author line")
+  set(GT4R_SWITCH_ICON ${CMAKE_SOURCE_DIR}/packaging/switch_icon.jpg CACHE FILEPATH "The Homebrew Menu's icon")
+  set(GT4R_SWITCH_NACP ${CMAKE_BINARY_DIR}/gt4r.nacp)
+  add_custom_command(TARGET gt4r POST_BUILD
+    COMMAND nacptool --create "GT4 Revisited" "${GT4R_SWITCH_AUTHOR}" "${PROJECT_VERSION}" ${GT4R_SWITCH_NACP}
+    COMMAND elf2nro $<TARGET_FILE:gt4r> ${CMAKE_BINARY_DIR}/gt4r.nro --icon=${GT4R_SWITCH_ICON} --nacp=${GT4R_SWITCH_NACP}
+    COMMENT "Building gt4r.nro")
+endif()
 # Windows VR builds: the OpenXR loader next to gt4r.exe (the engine's Dependencies.cmake downloads it).
 if(GT3R_OPENXR_LOADER)
   add_custom_command(TARGET gt4r POST_BUILD

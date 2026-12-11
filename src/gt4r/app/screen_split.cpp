@@ -6,6 +6,7 @@
 // view=in,view2=chase,drive=auto,drive2=auto,skip=600,replay=<steps>,paint=1,paint2=2,hud=1" (drive / drive2 auto: the computer drivers
 // take that player's car for the whole run, ai=1 both; skip: steps run before the first picture, without the start's hold).
 
+#include "platform/hooks.h"
 #include "gt4r/app/game_area.h"
 #include "gt4r/app/race_common.h"
 #include "gt4r/app/race_hud.h"
@@ -204,6 +205,7 @@ public:
     void begin_run() {
         if (ran_) world_->restart();
         ran_ = true;
+        gt3r::platform::on_race_start();
         race::FlowSetup fs;
         fs.start = setup_.skip > 0 ? race::StartType::None : start_type_;
         fs.start_seconds = start_seconds_;

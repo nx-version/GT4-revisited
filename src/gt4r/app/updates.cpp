@@ -43,7 +43,14 @@ Updates& updates() {
     return u;
 }
 
-bool Updates::enabled(App& app) { return gt3r::to_lower(app.config().get("online", "update_check").value_or("on")) != "off"; }
+bool Updates::enabled(App& app) {
+#if defined(__SWITCH__)
+    (void)app;
+    return false; // (a homebrew build: no release to update to)
+#else
+    return gt3r::to_lower(app.config().get("online", "update_check").value_or("on")) != "off";
+#endif
+}
 
 void Updates::set_enabled(App& app, bool on) {
     app.config().set("online", "update_check", on ? "on" : "off");

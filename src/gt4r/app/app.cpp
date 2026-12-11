@@ -19,6 +19,7 @@
 #include "formats/texture_pack.h"
 #include "game/gt_save.h"
 #include "platform/crash_handlers.h"
+#include "platform/hooks.h"
 #include "platform/ios_files.h"
 #include "platform/mac_layer.h"
 #include "platform/render_scale.h"
@@ -39,6 +40,8 @@
 #include <mach/mach.h>
 #elif defined(__linux__)
 #include <unistd.h>
+#elif defined(__SWITCH__)
+#include <switch.h>
 #endif
 
 namespace gt4r {
@@ -91,6 +94,9 @@ size_t resident_bytes() {
         std::fclose(f);
         if (n == 2) return size_t(resident) * size_t(sysconf(_SC_PAGESIZE));
     }
+#elif defined(__SWITCH__)
+    u64 used = 0; // (the process's memory in use: the Switch's is all resident)
+    if (R_SUCCEEDED(svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0))) return size_t(used);
 #endif
     return 0;
 }
@@ -139,6 +145,9 @@ std::string user_data_dir() {
     // iOS: the app's Documents, which the Files app and Finder show as GT4 Revisited (Info-iOS.plist's UIFileSharingEnabled):
     // the disc image and mods go in, pictures, replays and saves come out. SDL_GetPrefPath's Library folder is hidden from both.
     if (const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS)) return docs;
+#endif
+#if defined(__SWITCH__)
+    return "sdmc:/switch/gt4r/"; // (beside the .nro: the disc image, saves, config and log)
 #endif
     const std::string base = SDL_GetBasePath() ? SDL_GetBasePath() : "";
     if (const std::string beside = gt3r::game::app_bundle_folder(base); !beside.empty() && gt3r::host_path_exists(beside + "portable.ini")) {
@@ -218,7 +227,12 @@ bool App::init(int argc, char** argv) {
 #endif
     // (a scripted run's controllers are its own: none is opened)
     // (phones and tablets: the accelerometer, for tilt steering)
-    const SDL_InitFlags input_flags = run_.scripted ? SDL_InitFlags(0) : SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | (mobile ? SDL_INIT_SENSOR : SDL_InitFlags(0));
+#if defined(__SWITCH__)
+    const bool sensors = false; // (the Switch's SDL has no sensor driver)
+#else
+    const bool sensors = mobile;
+#endif
+    const SDL_InitFlags input_flags = run_.scripted ? SDL_InitFlags(0) : SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | (sensors ? SDL_INIT_SENSOR : SDL_InitFlags(0));
     // (a recorded run opens no sound device: its sound is mixed a frame at a time into the recording, video_recorder.h)
     if (!SDL_Init(SDL_INIT_VIDEO | (run_.recording ? SDL_InitFlags(0) : SDL_INIT_AUDIO) | input_flags)) {
         LOG_ERROR("SDL_Init failed: %s", SDL_GetError());
@@ -311,7 +325,12 @@ bool App::init(int argc, char** argv) {
         input_->load(controls);
     }
     // The on-screen controls: phones and tablets (GT4R_TOUCH=1: on a computer too, shown, for pictures).
-    if (const char* t = SDL_getenv("GT4R_TOUCH"); mobile || (t && *t == '1')) {
+#if defined(__SWITCH__)
+    const bool touch_screen = false; // (a console: its pads, as on a computer)
+#else
+    const bool touch_screen = mobile;
+#endif
+    if (const char* t = SDL_getenv("GT4R_TOUCH"); touch_screen || (t && *t == '1')) {
         touch_ui_ = true;
         touch_.load(config_);
         place_touch_top(false);
@@ -504,6 +523,20 @@ void App::show_open_dialog() {
         if (const char* path = SDL_getenv("GT4R_DIALOG")) request_disc(path);
         return;
     }
+#if defined(__SWITCH__)
+    // (SDL has no file dialog on the Switch: the disc images go in the data folder, sdmc:/switch/gt4r/; each call asks for
+    // the one after the last asked for or open)
+    const std::vector<std::string> discs = sd_disc_paths();
+    if (discs.empty()) {
+        LOG_WARN("No disc image (.iso or .chd) in %s", data_dir_.c_str());
+        return;
+    }
+    if (sd_asked_.empty()) sd_asked_ = config_.get("game", "disc").value_or("");
+    const auto at = std::find(discs.begin(), discs.end(), sd_asked_);
+    sd_asked_ = at == discs.end() || at + 1 == discs.end() ? discs.front() : *(at + 1);
+    request_disc(sd_asked_);
+    return;
+#endif
 #if defined(SDL_PLATFORM_IOS)
     // iOS: the Files app's picker (SDL has no file dialog there); the image is read where it is, never copied.
     if (gt3r::platform::show_document_picker(window_, kDiscFilters, SDL_arraysize(kDiscFilters), [this](std::string path) {
@@ -513,6 +546,30 @@ void App::show_open_dialog() {
 #endif
     SDL_ShowOpenFileDialog(on_dialog, this, window_, kDiscFilters, SDL_arraysize(kDiscFilters), nullptr, false);
 }
+
+#if defined(__SWITCH__)
+// The disc images (.iso, .chd) at the top of the data folder, in name order. (A name beginning with '.' is none: a Mac
+// leaves "._name.iso" beside a file it copies.)
+std::vector<std::string> App::sd_disc_paths() const {
+    std::vector<std::string> found;
+    const auto add = [](void* user, const char* dir, const char* file) {
+        const std::string name = gt3r::to_lower(file);
+        if (name.size() > 4 && name[0] != '.' && (name.ends_with(".iso") || name.ends_with(".chd")))
+            static_cast<std::vector<std::string>*>(user)->push_back(std::string(dir) + file);
+        return SDL_ENUM_CONTINUE;
+    };
+    SDL_EnumerateDirectory(data_dir_.c_str(), add, &found);
+    std::sort(found.begin(), found.end());
+    return found;
+}
+
+void App::open_sd_disc() {
+    for (const std::string& path : sd_disc_paths()) {
+        last_error_ = open_disc(path);
+        if (last_error_.empty()) break;
+    }
+}
+#endif
 
 void App::request_disc(std::string path) {
     SDL_LockMutex(dialog_mutex_);
@@ -880,9 +937,12 @@ SDL_AppResult App::iterate() {
     const size_t detail_was = detail_.budget();
     detail_.frame(wall_ms);
     if (detail_.budget() != detail_was) LOG_INFO("Car detail: %zu triangles a picture (%.1f FPS)", detail_.budget(), fps_shown_);
+    // (every frame, also while it is off: a platform's own count of the GPU's wait, the engine's platform/hooks.h)
+    const double present_ms = double(SDL_GetTicksNS() - before_present) / 1e6;
+    const double gpu_wait_ms = gt3r::platform::gpu_wait_ms(present_ms, wall_ms, double(before_present - now) / 1e6);
     // (The menus hold it: their 3D is light, and their slow frames are loads and scripts a smaller picture would not help.)
     if (const double ms = detail_.for_resolution(wall_ms); dynamic_on_ && ms >= 0 && (screens_.empty() || !screens_.back()->holds_dynamic_resolution()))
-        if (const float s = dynamic_.frame(ms, double(SDL_GetTicksNS() - before_present) / 1e6); s != gpu_->render_scale()) {
+        if (const float s = dynamic_.frame(ms, gpu_wait_ms); s != gpu_->render_scale()) {
             LOG_INFO("Dynamic resolution: %d %%", int(std::lround(s * 100)));
             if (s > gpu_->render_scale()) detail_.resolution_went_up();
             gpu_->set_render_scale(s);
