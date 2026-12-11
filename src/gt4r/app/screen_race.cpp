@@ -17,6 +17,7 @@
 // sequence's own menus (quick-arcade) before and after the race (any sequence: solo_event,
 // championship, license, mission, time_trial, freerun, practice, machinetest), `race=<label>` its event.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/presence.h"
@@ -1019,7 +1020,7 @@ public:
             preview_pads_ = nullptr;
             world_->set_entry_overrides(std::move(over)); // (restarts)
         } else if (!demo && (ran_ || watched != watched_ || stale_)) world_->restart();
-        if (!demo) stale_ = false;
+        if (!demo) stale_ = false, gt3r::platform::on_race_start();
         watched_ = watched;
         ran_ = true;
         // B-spec: the pace "Steady", the course's cameras (the camera manager's mode 1), the help strip shown.

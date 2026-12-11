@@ -2,14 +2,18 @@
 // application lifecycle.
 
 #define SDL_MAIN_USE_CALLBACKS 1
+#include "base/log.h"
 #include "gt4r/app/app.h"
 #include "gt3r_version.h"
 #include "gt4r_version.h"
 
 #include <SDL3/SDL_main.h>
 
+#include "platform/hooks.h"
+
 #include <cstdio>
 #include <cstring>
+#include <exception>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -33,9 +37,28 @@ void to_console() {
 #endif
 }
 
+// f(), on the Switch with what threw in the log (no crash report on a console) instead of an abort.
+template <class F> SDL_AppResult logged(const char* what, F&& f) {
+#if defined(__SWITCH__)
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        LOG_ERROR("App::%s threw: %s", what, e.what());
+        return SDL_APP_FAILURE;
+    } catch (...) {
+        LOG_ERROR("App::%s threw something that is no exception", what);
+        return SDL_APP_FAILURE;
+    }
+#else
+    (void)what;
+    return f();
+#endif
+}
+
 } // namespace
 
 SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
+    gt3r::platform::on_start(); // (before SDL: the Switch's log)
     for (int i = 1; i < argc; ++i)
         if (!std::strcmp(argv[i], "--version")) {
             to_console();
@@ -93,16 +116,21 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
         }
     auto* app = new App();
     *state = app;
-    return app->init(argc, argv) ? SDL_APP_CONTINUE : SDL_APP_FAILURE;
+    return logged("init", [&] { return app->init(argc, argv) ? SDL_APP_CONTINUE : SDL_APP_FAILURE; });
 }
 
-SDL_AppResult SDL_AppIterate(void* state) { return static_cast<App*>(state)->iterate(); }
+SDL_AppResult SDL_AppIterate(void* state) {
+    return logged("iterate", [&] { return static_cast<App*>(state)->iterate(); });
+}
 
-SDL_AppResult SDL_AppEvent(void* state, SDL_Event* event) { return static_cast<App*>(state)->event(*event); }
+SDL_AppResult SDL_AppEvent(void* state, SDL_Event* event) {
+    return logged("event", [&] { return static_cast<App*>(state)->event(*event); });
+}
 
 void SDL_AppQuit(void* state, SDL_AppResult) {
     if (auto* app = static_cast<App*>(state)) {
         app->shutdown();
         delete app;
     }
+    gt3r::platform::on_quit(); // (last: on the Switch it closes stdout and the sockets)
 }
