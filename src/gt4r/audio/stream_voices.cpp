@@ -1,4 +1,5 @@
 #include "gt4r/audio/stream_voices.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "formats/ads.h"
@@ -184,6 +185,7 @@ bool StreamVoices::play(const std::string& path, bool repeat, float level) {
         return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     };
     loader_ = std::thread([this, opened, key, shape, async, repeat, clock = std::move(clock), hook = start_hook_, piece, path]() mutable {
+        gt3r::platform::background_thread();
         try {
             gt3r::VoiceId voice;
             if (async) {

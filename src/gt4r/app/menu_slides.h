@@ -5,6 +5,7 @@
 // moving from the place the photo looks at to the whole picture (or back). The memory card's list
 // of photos is shown when it has any (and the face's `demo` is 0), else the disc's (0x1C6BE8).
 
+#include "platform/hooks.h"
 #include "base/log.h"
 #include "gt4r/app/app.h"
 #include "gt4r/menu/jpeg.h"
@@ -139,6 +140,7 @@ private:
             return;
         }
         s.loading = std::async(std::launch::async, [f = std::move(*file), name = std::string(path)]() -> std::optional<menu::JpegPicture> {
+            gt3r::platform::background_thread();
             try {
                 return menu::decode_jpeg(f);
             } catch (const std::exception& e) {
