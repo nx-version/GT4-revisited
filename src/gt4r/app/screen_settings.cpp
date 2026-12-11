@@ -2,6 +2,7 @@
 // game's own settings (volumes, units, the race display, the picture, the aids, the button configurations). Kept in config.ini and
 // applied at once, except where a row says when.
 
+#include "platform/hooks.h"
 #include "gt4r/app/app.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/formats/db/mod_events.h"
@@ -56,6 +57,7 @@ public:
     enum class Stage { Reading, Planned, Installing, Done, Failed };
     InstallJob(std::string path, std::string mods_dir, std::string staging) : mods_dir_(std::move(mods_dir)), staging_(std::move(staging)) {
         thread_ = std::thread([this, path = std::move(path)] {
+            gt3r::platform::background_thread();
             zip_ = gt3r::ZipArchive::open(path, &error_);
             if (zip_) plan_ = gt3r::plan_mod_install(*zip_, gt3r::platform::picked_file_name(path), mods_dir_, &error_);
             stage_.store(plan_ ? Stage::Planned : Stage::Failed, std::memory_order_release);
@@ -68,6 +70,7 @@ public:
         thread_.join();
         stage_ = Stage::Installing;
         thread_ = std::thread([this] {
+            gt3r::platform::background_thread();
             const bool ok = gt3r::install_mod_archive(*zip_, *plan_, mods_dir_, staging_, &progress_, &error_);
             stage_.store(ok ? Stage::Done : Stage::Failed, std::memory_order_release);
         });

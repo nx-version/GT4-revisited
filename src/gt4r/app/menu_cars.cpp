@@ -1,4 +1,5 @@
 #include "gt4r/app/menu_cars.h"
+#include "platform/hooks.h"
 
 #include "base/log.h"
 #include "gt4r/app/app.h"
@@ -200,6 +201,7 @@ void MenuCars::start(Car& c) {
         render::GpuContext* gpu = app_.gpu();
         c.loading = std::async(std::launch::async, [gpu, f = std::move(*file), p = pat ? std::move(*pat) : Bytes{}, w = wing_file ? std::move(*wing_file) : Bytes{},
                                                     wh = wheel_file ? std::move(*wheel_file) : Bytes{}, spec = c.spec, o, code]() mutable {
+                                                        gt3r::platform::background_thread();
             o.wing = w;
             o.wheel = wh;
             return race::CarVisual::make_unuploaded(*gpu, f, p, spec, o, code);
@@ -298,6 +300,7 @@ void MenuCars::load_stage() {
                 for (int c = 0; c < 3; ++c) rows[size_t(r)][size_t(c)] = view.at(r, c);
             // (From 0.8 m above the car's place: the stage's middle, where the pages that keep this stage put it.)
             env_loading_ = std::async(std::launch::async, [file = *f, rows] {
+                gt3r::platform::background_thread();
                 std::vector<SphereMap> maps;
                 const u32 count = file.size() > 0x18 ? rd16(file, 0x16) : 0;
                 for (u32 i = 0; i < count && i < 8; ++i) {

@@ -1,4 +1,5 @@
 #include "gt4r/app/race_world.h"
+#include "platform/hooks.h"
 #include "gt4r/app/world_record.h"
 
 #include "gt4r/net/lan_rules.h"
@@ -125,6 +126,7 @@ public:
         if (threads_.size() >= std::clamp<size_t>(std::thread::hardware_concurrency() / 4, 1, 3) + 1) return;
         try {
             threads_.push_back(std::async(std::launch::async, [this] {
+                gt3r::platform::background_thread();
                 while (make_next(true)) {}
             }));
         } catch (const std::system_error&) { // (no thread to be had: take() makes the cars)
@@ -485,7 +487,10 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
     }
     gadget_bodies_.reset(course_->gadgets(), course_->road());
     course_->set_gadget_bodies(&gadget_bodies_);
-    line_job_ = std::async(std::launch::async, [road = &course_->road()] { return race::RailLine(*road); });
+    line_job_ = std::async(std::launch::async, [road = &course_->road()] {
+        gt3r::platform::background_thread();
+        return race::RailLine(*road);
+    });
     build_simulation();
     open_license_scene();
     // The race's sound: every car, the course's ambience, the count and the music.

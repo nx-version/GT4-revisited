@@ -1,4 +1,5 @@
 #include "gt4r/disc/disc.h"
+#include "platform/hooks.h"
 
 #include "base/config.h"
 #include "base/file.h"
@@ -211,7 +212,10 @@ void Disc::prepare_program() {
     std::lock_guard lock(program_mutex_);
     if (program_.valid()) return;
     try {
-        program_ = std::async(std::launch::async, [core = read_program()] { return unpack(core); }).share();
+        program_ = std::async(std::launch::async, [core = read_program()] {
+            gt3r::platform::background_thread();
+            return unpack(core);
+        }).share();
     } catch (const std::exception&) {
         // (no program, or no thread: program_image() says so, or does it)
     }
