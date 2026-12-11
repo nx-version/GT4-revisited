@@ -1,3 +1,28 @@
+# GT4 Revisited: Nintendo Switch
+
+A fork of [GT4 Revisited](https://github.com/matt-pulsipher/GT4-revisited) with a Nintendo Switch build.
+
+| Play | |
+|---|---|
+| On the Nintendo Switch (homebrew) | `gt4r-switch.zip` from this fork's [Releases](https://github.com/nx-version/GT4-revisited/releases) ([docs/SWITCH.md](docs/SWITCH.md)) |
+| On Windows, macOS, Linux, Android, Meta Quest and PC VR | GT4 Revisited's [Releases](https://github.com/matt-pulsipher/GT4-revisited/releases) |
+
+| Branch | |
+|---|---|
+| `switch` | the Switch build, on GT4 Revisited's master (14e144f4) |
+| `master` | GT4 Revisited's, unchanged |
+
+The engine (`engine/gt3r`) is the `gt4-engine` branch of [nx-version/GT3-revisited](https://github.com/nx-version/GT3-revisited/tree/gt4-engine):
+GT3 Revisited (818ebf7) with the Switch changes.
+
+The fork is MIT, as GT4 Revisited. The releases are built by hand.
+
+---
+
+*Below is GT4 Revisited's README, unchanged. The packages under "Installing" are on
+[GT4 Revisited's Releases](https://github.com/matt-pulsipher/GT4-revisited/releases) page; this fork's Releases have
+the Switch build.*
+
 <img src="packaging/icon.png" align="right" width="96" alt="">
 
 # GT4 Revisited
