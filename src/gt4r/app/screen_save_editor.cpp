@@ -295,11 +295,13 @@ private:
     }
 
     void update_list(App& app, const MenuInput& m) {
-        const int count = int(list_.size()) + 2;
+        const int count = int(list_.size()) + others();
         if (const int v = m.vertical()) list_sel_ = std::clamp(list_sel_ + v, 0, count - 1);
         if (m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) return app.pop();
         if (m.pressed(PadButton::Cross)) choose_listed();
     }
+    // The rows after the saves: a file, and (where a folder can be chosen) a folder.
+    static int others() { return kFolderWindows ? 2 : 1; }
     void choose_listed() {
         message_.clear(), bad_ = false;
         if (list_sel_ < int(list_.size())) open_card(list_[size_t(list_sel_)].card);
@@ -311,7 +313,7 @@ private:
 
     void render_list(Ui& ui) {
         page_header(app_, ui, "SAVE EDITOR", app_.disc() ? app_.disc()->info().description : std::string());
-        const int count = int(list_.size()) + 2;
+        const int count = int(list_.size()) + others();
         list_top_ = std::clamp(list_top_, std::max(0, list_sel_ - kShown + 1), list_sel_);
         for (int i = list_top_; i < std::min(count, list_top_ + kShown); ++i) {
             const float y = 34 + float(i - list_top_) * kRowH;
