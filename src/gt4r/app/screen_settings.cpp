@@ -961,7 +961,11 @@ private:
             r.bad = !k.there;
             r.other = [this, a, path = k.path] { a->forget_disc(path), discs_known_ = false; }, r.other_hint = "remove from library";
         }
-        save_rows(app);
+        if (kFolderWindows) save_rows(app);
+        else {
+            rows_.heading("Saves");
+            rows_.info("Save folder", app.save_dir_chosen() ? app.save_dir() : std::string("the data folder"));
+        }
         rows_.action("Saved games", "", "manage saves", [a] { a->push(make_saves_screen(*a)); });
         updates_rows(app);
         // The server online battles meet through (the offered one until another or none is chosen; the lobby's first page takes a
@@ -1152,8 +1156,15 @@ private:
 
     void mods(App& app) {
         App* a = &app;
-        rows_.action("Install mod", gt3r::platform::is_mobile() ? ".zip" : "Choose or drop a ZIP file", "choose file", [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); });
-        rows_.action("Mods folder", app.mods_dir(), "open", [this, a] { show(*a, a->mods_dir()); });
+        rows_.action("Install mod", gt3r::platform::is_mobile() || !kFolderWindows ? ".zip" : "Choose or drop a ZIP file",
+#if defined(__SWITCH__)
+                     "the newest in import/",
+#else
+                     "choose file",
+#endif
+                     [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); });
+        if (kFolderWindows) rows_.action("Mods folder", app.mods_dir(), "open", [this, a] { show(*a, a->mods_dir()); });
+        else rows_.info("Mods folder", app.mods_dir());
         {
             const settings::Video v = app.video();
             rows_.choice("Texture packs", {"Original textures", "Mod textures"}, v.texture_packs, [a](size_t i) {
@@ -1166,21 +1177,22 @@ private:
             question_.ask("Export textures?", {"Export car, course and character textures as PNG files.", "This takes a few minutes and requires about 1 GB.", Ui::elide(dump_dir(*a), 340)}, "Export", "Cancel",
                           [this, a] { dump_.start(*a, dump_dir(*a)); });
         });
-        rows_.action("Add a PCSX2 texture pack", "Folder or ZIP", "choose source", [this, a] {
-            if (pack_picking_ || save_picking_ || job_ || dump_.running()) return;
-            question_.ask("Add a PCSX2 texture pack",
-                          {"Choose a folder to use it in place, or a ZIP to unpack into Mods."},
-                          "Choose ZIP", "Choose folder",
-                          [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); },
-                          [this, a] {
-                              if (a->scripted()) {
-                                  if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
-                                  return;
-                              }
-                              pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
-                              if (!pack_picking_) say("Could not open the folder picker.", true);
-                          });
-        });
+        if (kFolderWindows)
+            rows_.action("Add a PCSX2 texture pack", "Folder or ZIP", "choose source", [this, a] {
+                if (pack_picking_ || save_picking_ || job_ || dump_.running()) return;
+                question_.ask("Add a PCSX2 texture pack",
+                              {"Choose a folder to use it in place, or a ZIP to unpack into Mods."},
+                              "Choose ZIP", "Choose folder",
+                              [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); },
+                              [this, a] {
+                                  if (a->scripted()) {
+                                      if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
+                                      return;
+                                  }
+                                  pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
+                                  if (!pack_picking_) say("Could not open the folder picker.", true);
+                              });
+            });
         if (!app.vfs() || app.vfs()->mods().empty()) return;
         rows_.heading("Mods higher in the list take priority");
         for (const settings::ModPlace& place : places(app))
