@@ -115,6 +115,12 @@ u64 clock_seconds() {
     std::tm tm = *std::localtime(&now);
 #if defined(_WIN32)
     const std::time_t local = _mkgmtime(&tm); // (Windows' name for timegm)
+#elif defined(__SWITCH__)
+    // (newlib has no timegm: the days from 1970-01-01 of the civil date, then its time of day)
+    const s64 y = s64(tm.tm_year) + 1900 - (tm.tm_mon < 2), era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400;
+    const s64 doy = (153 * (tm.tm_mon + (tm.tm_mon < 2 ? 10 : -2)) + 2) / 5 + tm.tm_mday - 1;
+    const s64 days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+    const std::time_t local = std::time_t(days * 86400 + tm.tm_hour * 3600 + tm.tm_min * 60 + tm.tm_sec);
 #else
     const std::time_t local = timegm(&tm);
 #endif

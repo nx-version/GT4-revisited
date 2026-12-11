@@ -115,6 +115,13 @@ public:
     void show_open_dialog();
     // A disc to open on the next frame (the dialog's answer, a dropped file).
     void request_disc(std::string path);
+#if defined(__SWITCH__)
+    // The Switch has no file dialog: the disc images (.iso, .chd) in the data folder, the first that opens, and the one
+    // asked for last (show_open_dialog goes through them).
+    std::vector<std::string> sd_disc_paths() const;
+    void open_sd_disc();
+    std::string sd_asked_;
+#endif
     // The discs opened before ([game] recent1.., the latest first), what each was then, and one taken off the list.
     std::vector<std::string> recent_discs() const;
     std::optional<gt3r::platform::DiscRecord> disc_record(const std::string& path) const;
