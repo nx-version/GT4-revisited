@@ -4,18 +4,19 @@ A fork of [GT4 Revisited](https://github.com/matt-pulsipher/GT4-revisited) with 
 
 | Play | |
 |---|---|
-| On the Nintendo Switch (homebrew) | `gt4r-switch.zip` from this fork's [Releases](https://github.com/nx-version/GT4-revisited/releases) ([docs/SWITCH.md](docs/SWITCH.md)) |
+| On the Nintendo Switch (homebrew) | `gt4r-switch.zip` from this fork's [Releases](https://github.com/nx-version/GT4-revisited/releases): `gt4r.nro` with its licences, unzipped at the top of the SD card ([docs/SWITCH.md](docs/SWITCH.md)) |
 | On Windows, macOS, Linux, Android, Meta Quest and PC VR | GT4 Revisited's [Releases](https://github.com/matt-pulsipher/GT4-revisited/releases) |
 
 | Branch | |
 |---|---|
-| `switch` | the Switch build, on GT4 Revisited's master (14e144f4) |
+| `switch` | the Switch build, on GT4 Revisited v0.2.1 |
 | `master` | GT4 Revisited's, unchanged |
 
 The engine (`engine/gt3r`) is the `gt4-engine` branch of [nx-version/GT3-revisited](https://github.com/nx-version/GT3-revisited/tree/gt4-engine):
-GT3 Revisited (818ebf7) with the Switch changes.
+GT3 Revisited v0.9.6 (b38f100) with the Switch changes.
 
-The fork is MIT, as GT4 Revisited. The releases are built by hand.
+You need a disc image of your own copy of the game; nothing from the game is in the download. The fork is MIT, as GT4
+Revisited. The releases are built by hand.
 
 ---
 
