@@ -1,6 +1,6 @@
 # Playing on the Nintendo Switch
 
-This fork's Switch build is a homebrew program (`gt4r.nro`). It draws with deko3d, the Switch's own GPU API.
+This fork's Switch build is a homebrew program (`gt4r.nro`). It draws with deko3d, the Switch's own GPU API. It is built on GT4 Revisited v0.2.2, with the engine of GT3 Revisited v0.9.7 plus the Switch changes.
 
 ## What you need
 
