@@ -56,4 +56,3 @@ charger out in those seconds lowers it to the battery's clock; docking or undock
 - Importing and exporting files, and installing mods.
 - Starting from the Album.
 - Online battles.
-- Suspending and resuming a race.
